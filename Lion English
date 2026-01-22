@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lion English - Global Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; overflow-x: hidden; background-color: #fffaf5; }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .news-gradient { background: linear-gradient(90deg, #dc2626, #ea580c, #dc2626); background-size: 200% auto; animation: shine 4s linear infinite; }
+        @keyframes shine { to { background-position: 200% center; } }
+        .admin-glow { box-shadow: 0 0 40px rgba(220, 38, 38, 0.25); }
+        .fade-in { animation: fadeIn 0.5s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, updateDoc, serverTimestamp, addDoc } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js"
+        const firebaseConfig = { lion-english-821a0
+            apiKey: "AIzaSyAs-A_Fis6R9C4A-9m_o1Y5m_oY5m_oY5m",
+            authDomain: "lion-english-69.firebaseapp.com",
+            projectId: "lion-english-69",
+            storageBucket: "lion-english-69.firebasestorage.app",
+            messagingSenderId: "1055740465545",
+            appId: "1:1055740465545:web:8651865c1865c1865c1865c"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        window.fbDb = getFirestore(app);
+        window.fbAuth = getAuth(app);
+        window.fbSDK = { doc, setDoc, getDoc, collection, onSnapshot, updateDoc, serverTimestamp, addDoc, signInAnonymously, onAuthStateChanged };
+    </script>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        function App() {
+            const db = window.fbDb;
+            const auth = window.fbAuth;
+            const sdk = window.fbSDK;
+            const [isLoggedIn, setIsLoggedIn] = useState(false);
+            const [userData, setUserData] = useState({ displayName: "", role: 'user' });
+            const [view, setView] = useState('home');
+            const [currentNews, setCurrentNews] = useState("");
+            const [newsInput, setNewsInput] = useState("");
+            const [chatMessages, setChatMessages] = useState([]);
+            const [chatInput, setChatInput] = useState("");
+
+            useEffect(() => {
+                if (!sdk) return;
+                sdk.onAuthStateChanged(auth, (u) => {
+                    if (!u) sdk.signInAnonymously(auth);
+                });
+            }, []);
+
+            useEffect(() => {
+                if (!isLoggedIn) return;
+                const unsubNews = sdk.onSnapshot(sdk.doc(db, 'system', 'announcement'), (s) => {
+                    if (s.exists()) setCurrentNews(s.data().content);
+                });
+                const unsubChat = sdk.onSnapshot(sdk.collection(db, 'global_chat'), (snap) => {
+                    const msgs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                    setChatMessages(msgs.sort((a, b) => (a.time?.seconds || 0) - (b.time?.seconds || 0)));
+                });
+                return () => { unsubNews(); unsubChat(); };
+            }, [isLoggedIn]);
+
+            const handleLogin = () => {
+                const name = prompt("Nhập tên hiển thị của bạn:");
+                if (name) {
+                    setUserData({ displayName: name, role: name.toLowerCase() === 'admin' ? 'admin' : 'user' });
+                    setIsLoggedIn(true);
+                }
+            };
+
+            const postNews = async () => {
+                await sdk.setDoc(sdk.doc(db, 'system', 'announcement'), { content: newsInput });
+                setNewsInput("");
+            };
+
+            const sendChat = async () => {
+                if (!chatInput.trim()) return;
+                await sdk.addDoc(sdk.collection(db, 'global_chat'), {
+                    text: chatInput,
+                    sender: userData.displayName,
+                    time: sdk.serverTimestamp()
+                });
+                setChatInput("");
+            };
+
+            if (!isLoggedIn) {
+                return (
+                    <div className="min-h-screen flex items-center justify-center bg-orange-100">
+                        <button onClick={handleLogin} className="bg-orange-600 text-white px-10 py-5 rounded-3xl font-black shadow-2xl">BẮT ĐẦU VỚI LION ENGLISH</button>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="min-h-screen max-w-md mx-auto bg-white flex flex-col">
+                    <header className="p-6 border-b flex justify-between items-center">
+                        <h1 className="font-black italic text-orange-600">LION ENGLISH</h1>
+                        {userData.role === 'admin' && <span className="bg-red-500 text-white text-[8px] px-2 py-1 rounded">ADMIN</span>}
+                    </header>
+
+                    <main className="flex-1 p-6 overflow-y-auto hide-scrollbar">
+                        {currentNews && (
+                            <div className="news-gradient p-[2px] rounded-2xl mb-6 shadow-lg">
+                                <div className="bg-white p-4 rounded-[calc(1rem+6px)]">
+                                    <p className="text-red-600 text-[10px] font-black uppercase mb-1">Tin Nóng</p>
+                                    <p className="text-sm font-bold italic">{currentNews}</p>
+                                </div>
+                            </div>
+                        )}
+
+                        {view === 'home' && (
+                            <div className="space-y-6">
+                                <div className="bg-orange-600 p-8 rounded-[3rem] text-white shadow-xl">
+                                    <h2 className="text-2xl font-black">Chào, {userData.displayName}!</h2>
+                                    <p className="text-xs opacity-80 mt-2 italic">Học tiếng Anh thật phong cách.</p>
+                                </div>
+
+                                {userData.role === 'admin' && (
+                                    <div className="bg-gray-100 p-6 rounded-3xl border-2 border-dashed border-red-300">
+                                        <p className="text-[10px] font-black text-red-500 mb-2">BẢNG TIN ADMIN</p>
+                                        <textarea value={newsInput} onChange={e => setNewsInput(e.target.value)} className="w-full p-3 rounded-xl text-xs outline-none border mb-2" placeholder="Gõ tin nóng..." />
+                                        <button onClick={postNews} className="w-full bg-red-600 text-white py-3 rounded-xl text-xs font-black">ĐĂNG TIN VĨNH VIỄN</button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {view === 'chat' && (
+                            <div className="flex flex-col h-full">
+                                <div className="flex-1 space-y-4 mb-4">
+                                    {chatMessages.map(m => (
+                                        <div key={m.id} className="bg-gray-100 p-3 rounded-2xl">
+                                            <p className="text-[8px] font-black text-orange-600 mb-1">{m.sender}</p>
+                                            <p className="text-xs font-bold">{m.text}</p>
+                                        </div>
+                                    ))}
+                                </div>
+                                <div className="flex gap-2 sticky bottom-0 bg-white py-2">
+                                    <input value={chatInput} onChange={e => setChatInput(e.target.value)} onKeyPress={e => e.key === 'Enter' && sendChat()} className="flex-1 bg-gray-100 p-4 rounded-2xl text-xs outline-none font-bold" placeholder="Nhắn gì đó..." />
+                                    <button onClick={sendChat} className="bg-orange-600 text-white px-5 rounded-2xl"><i className="fas fa-paper-plane"></i></button>
+                                </div>
+                            </div>
+                        )}
+                    </main>
+
+                    <nav className="p-4 border-t flex justify-around bg-white">
+                        <button onClick={() => setView('home')} className={`p-4 rounded-full ${view === 'home' ? 'bg-orange-600 text-white' : 'text-gray-300'}`}><i className="fas fa-home"></i></button>
+                        <button onClick={() => setView('chat')} className={`p-4 rounded-full ${view === 'chat' ? 'bg-orange-600 text-white' : 'text-gray-300'}`}><i className="fas fa-comment"></i></button>
+                    </nav>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
+
+
